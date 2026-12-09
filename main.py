@@ -26,10 +26,11 @@ Zulip bot for sending Mensa Academica Aachen's menu to the PLT Zulip chat every 
 import configparser
 import datetime
 import logging
-from typing import Iterable
+from typing import Iterable, Optional
 
 import time
 import os.path
+import re
 
 import pytz
 import zulip
@@ -118,7 +119,7 @@ def send_menu(client: zulip.Client, stream: str):
             mensa.menu_url(canteen, today) + MENU_ANCHOR, today)
         + "\n".join(
             "| **{}** | {} | {} | {} |".format(
-                dish.category, format_title(dish.title), meat_emojis(dish.meat), dish.price_student or "")
+                dish.category, format_title(dish.title), meat_emojis(dish.meat), format_price(dish.price_student))
             for dish in dishes)
     )
 
@@ -148,6 +149,11 @@ MEAT_ICONS = {
     mensa.MeatType.VEGAN: "🥦",
     mensa.MeatType.FISCH: "🐟",
 }
+
+
+def format_price(price: Optional[str]) -> str:
+    """Keep number and currency sign together; a normal space lets narrow table columns wrap before the euro sign."""
+    return re.sub(r"\s+", "\u00a0", price) if price else ""
 
 
 def format_title(title: str) -> str:
