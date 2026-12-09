@@ -38,6 +38,9 @@ import mensa
 __author__ = "Michael Thies <mail@mhthies.de>"
 __version__ = "1.0"
 
+# Jump to the menu on the page, not the top
+MENU_ANCHOR = "#msp-speiseplan-auswahl"
+
 INFO_TIME = datetime.time(11, 25, 00, tzinfo=pytz.timezone('Europe/Berlin'))
 
 logging.basicConfig(level=logging.INFO)
@@ -98,8 +101,9 @@ def logarithmic_sleep(target: datetime.datetime):
 def send_menu(client: zulip.Client, stream: str):
     logger.info("Fetching menu data ...")
     today = datetime.date.today()
+    canteen = mensa.Canteens.MENSA_ACADEMICA
     try:
-        dishes = mensa.fetch_menu(mensa.Canteens.MENSA_ACADEMICA, today)
+        dishes = mensa.fetch_menu(canteen, today)
     except Exception as e:
         logger.error("Error while fetching canteen menu:", exc_info=e)
         return
@@ -109,10 +113,12 @@ def send_menu(client: zulip.Client, stream: str):
         return
 
     formatted_menu = (
-        "# Speiseplan Mensa Academica {:%d.%m.%Y}\n\n"
-        "| | Gericht | Fleisch |\n|---|---|---|\n".format(today)
+        "# Speiseplan [Mensa Academica]({}) {:%d.%m.%Y}\n\n"
+        "| | Gericht | Fleisch | Preis |\n|---|---|---|---:|\n".format(
+            mensa.menu_url(canteen, today) + MENU_ANCHOR, today)
         + "\n".join(
-            "| **{}** | {} | {} |".format(dish.category, format_title(dish.title), meat_emojis(dish.meat))
+            "| **{}** | {} | {} | {} |".format(
+                dish.category, format_title(dish.title), meat_emojis(dish.meat), dish.price_student or "")
             for dish in dishes)
     )
 

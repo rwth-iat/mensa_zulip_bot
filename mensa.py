@@ -72,9 +72,13 @@ def displayed_date(html: str) -> Optional[datetime.date]:
     return datetime.date.fromisoformat(match.group(1)) if match else None
 
 
-def fetch_html(canteen: Canteens, date: datetime.date) -> str:
+def menu_url(canteen: Canteens, date: datetime.date) -> str:
     query = urllib.parse.urlencode({"msp_mensa": canteen.value, "msp_day": date.isoformat()})
-    request = urllib.request.Request("{}?{}".format(BASE_URL, query), headers={"User-Agent": USER_AGENT})
+    return "{}?{}".format(BASE_URL, query)
+
+
+def fetch_html(canteen: Canteens, date: datetime.date) -> str:
+    request = urllib.request.Request(menu_url(canteen, date), headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=30) as response:
         return response.read().decode("utf-8")
 
