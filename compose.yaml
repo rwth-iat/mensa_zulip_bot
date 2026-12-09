@@ -1,0 +1,15 @@
+services:
+  mensa-bot:
+    build: .
+    container_name: mensa-zulip-bot
+    restart: unless-stopped
+    # Forward SIGTERM so `docker compose stop` is immediate instead of waiting for the kill timeout.
+    init: true
+    environment:
+      # Show logs live in `docker compose logs`
+      PYTHONUNBUFFERED: "1"
+      # Make date.today() match the Berlin date (the schedule itself is already Europe/Berlin)
+      TZ: Europe/Berlin
+    volumes:
+      # Credentials and stream name; copy config.sample.ini to config.ini next to this file
+      - ./config.ini:/config.ini:ro

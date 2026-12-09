@@ -1,0 +1,8 @@
+.git
+.venv
+venv
+.idea
+.pytest_cache
+.mypy_cache
+tests
+config.ini

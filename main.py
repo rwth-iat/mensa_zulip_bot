@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
 # Copyright 2020 by Michael Thies <mail@mhthies.de>
+# Copyright 2026 by Chair of Information and Automation Systems for Process and Material Technology (IAT),
+# RWTH Aachen University
 #
 # Permission is hereby granted, free of charge, to any person obtaining
 # a copy of this software and associated documentation files (the
@@ -26,17 +28,21 @@ Zulip bot for sending Mensa Academica Aachen's menu to the PLT Zulip chat every 
 import configparser
 import datetime
 import logging
-from typing import Iterable
+from typing import Iterable, Optional
 
 import time
 import os.path
+import re
 
 import pytz
 import zulip
-import mensa_aachen
+import mensa
 
 __author__ = "Michael Thies <mail@mhthies.de>"
 __version__ = "1.0"
+
+# Jump to the menu on the page, not the top
+MENU_ANCHOR = "#msp-speiseplan-auswahl"
 
 INFO_TIME = datetime.time(11, 25, 00, tzinfo=pytz.timezone('Europe/Berlin'))
 
@@ -65,7 +71,7 @@ def main_loop():
             # Prevent fast retriggering
             time.sleep(1)
         except KeyboardInterrupt:
-            logger.info("Received KeyobardInterrupt. Exiting …")
+            logger.info("Received KeyboardInterrupt. Exiting …")
             return
         except Exception as e:
             logger.error("Exception in main loop:", exc_info=e)
@@ -97,34 +103,26 @@ def logarithmic_sleep(target: datetime.datetime):
 
 def send_menu(client: zulip.Client, stream: str):
     logger.info("Fetching menu data ...")
+    today = datetime.date.today()
+    canteen = mensa.Canteens.MENSA_ACADEMICA
     try:
-        menu_data = mensa_aachen.get_dishes(mensa_aachen.Canteens.MENSA_ACADEMICA)
-        menu = menu_data[datetime.date.today()]
+        dishes = mensa.fetch_menu(canteen, today)
     except Exception as e:
         logger.error("Error while fetching canteen menu:", exc_info=e)
         return
     logger.info("Fetching menu data finished.")
+    if not dishes:
+        logger.info("No dishes on today's menu. Not sending anything.")
+        return
 
-    filtered_dishes = [dish for dish in menu.main_dishes
-                       if dish.menu_category not in ("Pizza Classics", "Burger Classics", "Fingerfood",
-                                                     "Ofenkartoffel")]
     formatted_menu = (
-        "# Speiseplan Mensa Academica {:%d.%m.%Y}\n\n"
-        "| | Gericht | Fleisch |\n|---|---|---|\n".format(datetime.date.today())
+        "# Speiseplan [Mensa Academica]({}) {:%d.%m.%Y}\n\n"
+        "| | Gericht | Fleisch | Preis |\n|---|---|---|---:|\n".format(
+            mensa.menu_url(canteen, today) + MENU_ANCHOR, today)
         + "\n".join(
-            "| **{}** | {}{} | {} |".format(
-                dish.menu_category,
-                dish.main_component.title,
-                " 〈{}〉".format(" • ".join(c.title for c in dish.aux_components)) if dish.aux_components else "",
-                meat_emojis(dish.meat))
-            for dish in filtered_dishes)
-        + "\n\n Dazu:\n\n* {}, sowie\n* {}".format(
-            " oder ".join(dish.main_component.title
-                          for dish in menu.side_dishes
-                          if dish.menu_category == "Hauptbeilagen"),
-            " oder ".join(dish.main_component.title for
-                          dish in menu.side_dishes
-                          if dish.menu_category == "Nebenbeilage"))
+            "| **{}** | {} | {} | {} |".format(
+                dish.category, format_title(dish.title), meat_emojis(dish.meat), format_price(dish.price_student))
+            for dish in dishes)
     )
 
     subject = "Mensa Speiseplan {:%d.%m.%Y}".format(datetime.date.today())
@@ -146,19 +144,30 @@ def send_menu(client: zulip.Client, stream: str):
 
 
 MEAT_ICONS = {
-    mensa_aachen.MeatType.RIND: "🐂",
-    mensa_aachen.MeatType.SCHWEIN: "🐖",
-    mensa_aachen.MeatType.GEFLUEGEL: "🐔",
-    mensa_aachen.MeatType.VEGETARIAN: "🧀",
-    mensa_aachen.MeatType.VEGAN: "🥦",
-    mensa_aachen.MeatType.FISCH: "🐟",
+    mensa.MeatType.RIND: "🐂",
+    mensa.MeatType.SCHWEIN: "🐖",
+    mensa.MeatType.GEFLUEGEL: "🐔",
+    mensa.MeatType.VEGETARIAN: "🧀",
+    mensa.MeatType.VEGAN: "🥦",
+    mensa.MeatType.FISCH: "🐟",
 }
 
 
-def meat_emojis(meat: Iterable[mensa_aachen.MeatType]) -> str:
+def format_price(price: Optional[str]) -> str:
+    """Keep number and currency sign together; a normal space lets narrow table columns wrap before the euro sign."""
+    return re.sub(r"\s+", "\u00a0", price) if price else ""
+
+
+def format_title(title: str) -> str:
+    """Main component first, side components (separated by ' | ' on the website) in angle brackets."""
+    main_component, *aux_components = title.split(" | ")
+    return main_component + (" 〈{}〉".format(" • ".join(aux_components)) if aux_components else "")
+
+
+def meat_emojis(meat: Iterable[mensa.MeatType]) -> str:
     meat = set(meat)
-    if mensa_aachen.MeatType.VEGAN in meat:
-        meat.discard(mensa_aachen.MeatType.VEGETARIAN)
+    if mensa.MeatType.VEGAN in meat:
+        meat.discard(mensa.MeatType.VEGETARIAN)
     return " ".join(MEAT_ICONS[m] for m in meat)
 
 
