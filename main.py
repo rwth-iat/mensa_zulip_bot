@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
 # Copyright 2020 by Michael Thies <mail@mhthies.de>
+# Copyright 2026 by Chair of Information and Automation Systems for Process and Material Technology (IAT),
+# RWTH Aachen University
 #
 # Permission is hereby granted, free of charge, to any person obtaining
 # a copy of this software and associated documentation files (the

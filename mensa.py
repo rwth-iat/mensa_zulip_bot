@@ -1,3 +1,11 @@
+# Copyright 2026 by Chair of Information and Automation Systems for Process and Material Technology (IAT),
+# RWTH Aachen University
+#
+# Published under the MIT license, see LICENSE.
+#
+# This module replaces the archived `mensa_aachen` package by Michael Thies <mail@mhthies.de> (MIT license,
+# Copyright 2020), https://github.com/mhthies/mensa_aachen, and follows its interface ideas (canteen and meat type
+# enums, dish model). The scraping code is new, as the website has changed.
 """
 Fetch and parse the daily menu of a canteen of Studierendenwerk Aachen.
 
